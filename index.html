@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>CASINO BOOM + DICE</title>
+
+<!-- ================== ОБЩИЕ СТИЛИ ================== -->
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif;font-weight:bold}
+
+/* ===== BACKGROUND ===== */
+body{
+  margin:0;
+  font-size:22px;
+  color:#eaf6ff;
+  background:
+    radial-gradient(120% 100% at 50% 0%,
+      #1a2f6b 0%,
+      #0a1028 60%,
+      #060914 100%);
+}
+
+/* ===== HEADER ===== */
+.header{
+  display:flex;
+  align-items:center;
+  padding:20px;
+  background:linear-gradient(180deg,#1b2f6a,#101b3a);
+  box-shadow:0 12px 40px rgba(0,0,0,.6);
+}
+
+.avatar{
+  width:80px;height:80px;border-radius:50%;
+  background:rgba(255,255,255,.12);
+}
+
+.menu-back{
+  display:none;
+  margin-left:20px;
+  padding:26px 48px;
+  border-radius:32px;
+  cursor:pointer;
+  font-size:26px;
+  background:linear-gradient(180deg,#2a3f7f,#1a2550);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.15),
+    0 10px 30px rgba(0,0,0,.6);
+}
+
+.balance{
+  margin-left:auto;
+  display:flex;
+  align-items:center;
+  padding:26px 40px;
+  border-radius:36px;
+  font-size:38px;
+  background:linear-gradient(180deg,#2d8cff,#1f6fff);
+  box-shadow:0 8px 30px rgba(45,140,255,.6);
+}
+
+.coin-icon{width:60px;height:60px;margin-right:14px}
+
+/* ===== MENU ===== */
+.menu{
+  padding:28px;
+  display:flex;
+  flex-direction:column;
+  gap:20px;
+}
+
+.menu-btn{
+  width:100%;
+  height:25vh;
+  border-radius:36px;
+  cursor:pointer;
+  background:linear-gradient(180deg,#1c2d66,#141d44);
+  border:none;
+  color:#fff;
+  font-size:96px;
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.1),
+    inset 0 -12px 20px rgba(0,0,0,.6),
+    0 18px 50px rgba(0,0,0,.7);
+}
+
+/* ===== GAME VISIBILITY ===== */
+.game-section{display:none}
+</style>
+</head>
+
+<body>
+
+<!-- ================== HEADER ================== -->
+<div class="header">
+  <div class="avatar"></div>
+  <div class="menu-back" id="menuBack" onclick="backToMenu()">в меню 🎰</div>
+  <div class="balance">
+    <img src="coin.png" class="coin-icon">
+    <span id="globalBalance">0.00</span>
+  </div>
+</div>
+
+<!-- ================== MENU ================== -->
+<div class="menu" id="menu">
+  <button class="menu-btn" onclick="enterBoom()">BOOM</button>
+  <button class="menu-btn" onclick="enterDice()">DICE</button>
+</div>
+
+<!-- ===================================================================== -->
+<!-- ============================ BOOM GAME =============================== -->
+<!-- ===================================================================== -->
+
+<div class="game-section" id="boomGame">
+
+<style>
+.win-info{
+  text-align:center;
+  font-size:42px;
+  margin-bottom:20px;
+  background:rgba(15,25,60,.55);
+  border-radius:26px;
+  padding:24px;
+}
+
+.grid{
+  display:grid;
+  grid-template-columns:repeat(5,1fr);
+  gap:14px;
+}
+
+.cell{
+  aspect-ratio:1/1;
+  border-radius:20px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  cursor:pointer;
+  background:linear-gradient(180deg,#1c2d66,#141d44);
+}
+
+.cell.safe{background:linear-gradient(180deg,#2fbf8f,#1f8f6a)}
+.cell.boom{background:linear-gradient(180deg,#c63a3a,#7a1e1e)}
+
+.controls{
+  margin-top:20px;
+  background:rgba(15,25,60,.55);
+  border-radius:26px;
+  padding:24px;
+}
+
+.bet-row{
+  display:flex;
+  gap:16px;
+}
+
+.bet-row input,
+.bet-row button{
+  flex:1;
+  font-size:32px;
+  padding:20px;
+  border-radius:22px;
+  border:none;
+  text-align:center;
+  background:linear-gradient(180deg,#2a3f7f,#1a2550);
+  color:#fff;
+}
+
+.play-btn,.cashout-btn{
+  width:100%;
+  font-size:38px;
+  padding:28px;
+  border:none;
+  border-radius:32px;
+  margin-top:16px;
+}
+</style>
+
+<div class="win-info">
+  Возможный выигрыш<br>
+  <span id="possibleWin">0.00</span><br>
+  x<span id="multiplier">1.00</span>
+</div>
+
+<div class="grid" id="grid"></div>
+
+<div class="controls">
+  <div class="bet-row">
+    <button onclick="halfBet()">½</button>
+    <input id="bet" value="1">
+    <button onclick="doubleBet()">2×</button>
+  </div>
+
+  <button class="play-btn" onclick="playBoom()">Играть</button>
+  <button class="cashout-btn" onclick="cashOut()">Забрать</button>
+</div>
+
+<script>
+let balance = Number(localStorage.getItem('balance')) || 1000;
+let betValue=1, multiplier=1, bombs=[], opened=0;
+
+function updateGlobal(){
+  document.getElementById('globalBalance').innerText=balance.toFixed(2);
+  localStorage.setItem('balance',balance);
+}
+
+updateGlobal();
+
+function halfBet(){betValue=Math.max(1,betValue/2);document.getElementById('bet').value=betValue}
+function doubleBet(){betValue=Math.min(balance,betValue*2);document.getElementById('bet').value=betValue}
+
+function playBoom(){
+  balance-=betValue;
+  updateGlobal();
+  multiplier=1;
+  document.getElementById('possibleWin').innerText='0.00';
+}
+
+function cashOut(){
+  balance+=betValue*multiplier;
+  updateGlobal();
+}
+</script>
+
+</div>
+
+<!-- ===================================================================== -->
+<!-- ============================ DICE GAME =============================== -->
+<!-- ===================================================================== -->
+
+<div class="game-section" id="diceGame">
+
+<style>
+.container{display:flex;justify-content:center;align-items:center}
+.game{width:460px;padding:30px;background:#0b102e;border-radius:40px}
+.buttons{display:flex;gap:20px}
+.buttons button{flex:1;padding:22px;font-size:24px}
+.win{color:#66bb6a}
+.lose{color:#ef5350}
+</style>
+
+<div class="container">
+<div class="game">
+<h1>🎲 DICE</h1>
+
+<input id="diceBet" value="1">
+<input id="chance" value="50">
+
+<div class="buttons">
+  <button onclick="playDice('less')">МЕНЬШЕ</button>
+  <button onclick="playDice('more')">БОЛЬШЕ</button>
+</div>
+
+<div id="diceResult">Сделай ставку</div>
+</div>
+</div>
+
+<script>
+function playDice(type){
+  let bet=Number(document.getElementById('diceBet').value);
+  let chance=Number(document.getElementById('chance').value);
+  balance-=bet;
+  let roll=Math.random()*100;
+  let win=type==='less'?roll<chance:roll>(100-chance);
+  if(win) balance+=bet*(100/chance)*0.99;
+  updateGlobal();
+  document.getElementById('diceResult').innerHTML=
+    win?'<span class="win">Победа</span>':'<span class="lose">Проигрыш</span>';
+}
+</script>
+
+</div>
+
+<!-- ================== NAVIGATION ================== -->
+<script>
+function enterBoom(){
+  menu.style.display='none';
+  boomGame.style.display='block';
+  diceGame.style.display='none';
+  menuBack.style.display='block';
+}
+
+function enterDice(){
+  menu.style.display='none';
+  diceGame.style.display='block';
+  boomGame.style.display='none';
+  menuBack.style.display='block';
+}
+
+function backToMenu(){
+  menu.style.display='flex';
+  boomGame.style.display='none';
+  diceGame.style.display='none';
+  menuBack.style.display='none';
+}
+</script>
+
+</body>
+</html>
